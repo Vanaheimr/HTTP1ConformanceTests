@@ -450,10 +450,20 @@ its own container and nothing else:
 The client with `1MB` peaked at 2 865 MiB, against 3 551 on 2026-11-19.
 
 So the CPU decides a large part of it, which would also explain why only some nights died; the
-logs of those nights do not say which CPU they had. It is not all of it: 24 MB reached 6.9 GiB here and the runner 15 GiB, and the 2.8 GiB left at 1 MB come from
-something else. Both drivers now pin `PYPY_GC_NURSERY=1MB`, which takes the CPU out of it, and
-print the CPU and its `cache size` line above the memory summary, so the next night says what it
-ran on. The 1 MB runs were not slower: 679 s for the server and 810 s for the client.
+logs of those nights do not say which CPU they had. It is not all of it: 24 MB reached 6.9 GiB
+here and the runner 15 GiB. Both drivers now pin `PYPY_GC_NURSERY=1MB`, which takes the CPU out of
+it, and print the CPU and its `cache size` line above the memory summary, so the next night says
+what it ran on. The 1 MB runs were not slower: 679 s for the server and 810 s for the client.
+
+What is left at 1 MB is the same zlib memory, waiting for a major collection instead of a minor
+one. With `PYPYLOG=gc-collect-done` over section 12.1 alone, PyPy's own heap never passed about
+25 MB in its arenas and 50 MB raw-malloced, and its next major collection was due at about 74 MB,
+while the process held 1 320 MiB in glibc's `[heap]`. The wrappers that outlive the nursery are
+freed only by a major collection, and the zlib state behind them does not count toward its
+threshold. `PYPY_GC_MAJOR_COLLECT=1.2` instead of the default 1.82 brought 12.1 from 1 367 to
+492 MiB and whole runs to 1 769 MiB (server) and 1 630 MiB (client), but the server run took
+longer than the driver's 1200 s cap, and with a 24 MB nursery 12.1 still reached 4 708 MiB. So it
+was left out: the nursery is the lever that matters, and 2.8 GiB fits any runner.
 
 ## When *we* are the one that fails: 12.4.18, and a log that said nothing
 

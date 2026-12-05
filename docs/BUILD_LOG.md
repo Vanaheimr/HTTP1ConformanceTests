@@ -8054,5 +8054,22 @@ The client with `1MB`: 445/517, 2 865 MiB, 810 s, against 3 551 MiB on
 Both drivers pass `PYPY_GC_NURSERY=1MB` to the suite's container now, and print
 the CPU and its `cache size` line above the memory summary. What this does not
 settle: 24 MB reached 6.9 GiB here, the runner 15 GiB, and whether the red nights
-were the Xeon ones their logs cannot say. The next ones will. Also not explained
-is what holds the 2.8 GiB left at 1 MB.
+were the Xeon ones their logs cannot say. The next ones will.
+
+The 2.8 GiB left at 1 MB, which this entry left unexplained in `f21dbd4`, are
+the same zlib memory. Over section 12.1 alone with `PYPYLOG=gc-collect-done`, PyPy's own heap
+stayed near 25 MB in arenas and 50 MB raw-malloced, the next major collection
+due at about 74 MB, while the process held 1 320 MiB in glibc's `[heap]`: the
+same zlib state, behind wrappers that outlived the nursery and wait for a major
+collection whose threshold does not count it. Shown by moving that threshold,
+with `PYPY_GC_MAJOR_COLLECT=1.2` instead of 1.82:
+
+| | 12.1 alone | server | client |
+|---|---|---|---|
+| `1MB` | 1 367 MiB | 2 851 MiB, 679 s | 2 865 MiB, 810 s |
+| `1MB`, major at 1.2 | 492 MiB | 1 769 MiB, over the 1200 s cap | 1 630 MiB, 1 071 s |
+| `24MB`, major at 1.2 | 4 708 MiB | | |
+
+The server run reached 13.7 and was stopped by the driver's cap, so it has no
+report. Left out for that reason: the nursery is the setting that decides, and
+2.8 GiB fits any runner.
