@@ -235,6 +235,9 @@ sample_memory() {
 }
 # Diagnostics only: whatever goes wrong in here must never decide the run.
 memory_summary() {
+    # The CPU and the line PyPy sizes its nursery from; see tests/autobahn.sh.
+    awk -F': *' '/^model name/ && m == "" { m = $2 } /^cache size/ && c == "" { c = $2 }
+        END { sub(/[ \t]+$/, "", m); if (m != "") printf "cpu: %s, /proc/cpuinfo cache size %s\n", m, c }' /proc/cpuinfo 2>/dev/null || true
     if [ ! -s "$memlog" ]; then
         echo "suite memory: no samples"
         return 0
@@ -260,7 +263,13 @@ memory_summary() {
 echo "Starting the Autobahn fuzzingserver (image $image) on :$port..."
 # Deliberately not --rm: an auto-removed container takes its exit status and its
 # logs with it, and those are the only view of the suite's own side of a failure.
-MSYS_NO_PATHCONV=1 docker run -d --name "$container" -e PYTHONUNBUFFERED=1 \
+#
+# PYPY_GC_NURSERY=1MB makes wstest's memory independent of the CPU. Without
+# context takeover it makes a fresh zlib compressor and decompressor per
+# message, malloc that PyPy's GC does not see, freed only by a minor collection,
+# and PyPy sizes the nursery from /proc/cpuinfo's "cache size", 4 MB on an AMD
+# CPU and up to 24 MB on a Xeon. See tests/autobahn.sh.
+MSYS_NO_PATHCONV=1 docker run -d --name "$container" -e PYTHONUNBUFFERED=1 -e PYPY_GC_NURSERY=1MB \
     -p "$port:$port" \
     -v "$mount_src:/config" \
     -v "$mount_src:/reports" \

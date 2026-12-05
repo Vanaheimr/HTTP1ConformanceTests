@@ -8017,3 +8017,42 @@ The nightly sets up Node 26 now, and `tests/cache-tests.sh` refuses a Node whose
 skip, which on a runner would be green. Falsified by raising the bar to 9: Node
 26 was refused, exit 1. On Node 26 all 480 are as recorded, on the pin of
 `271cb978`.
+
+## 2026-12-05 — Autobahn's memory: the CPU sizes PyPy's nursery
+
+The suite was killed by the kernel again on 2026-12-04 (client, in 13.2) and
+2026-12-05 (server, in 13.4), both `global_oom`, with `wstest` near 15 GiB. This
+time the drivers' sampler gave curves: 5 400 MiB after 12.1 on the server and
+4 661 on the client, where a local run has 2 476.
+
+Hermod negotiates permessage-deflate with `client_no_context_takeover` and
+`server_no_context_takeover`, always. Without context takeover autobahn's
+`compress_deflate.py` makes a fresh `zlib.compressobj` and `zlib.decompressobj`
+per message, malloc that PyPy's GC does not count and that is freed only when a
+minor collection frees the wrapper. So the nursery size sets how much of it is
+alive at once, and PyPy takes that size from the `cache size` line of
+`/proc/cpuinfo`: the L2 on an AMD CPU, the L3 on an Intel one. Asked with
+`PYPYLOG=gc-set-nursery-size:-` in the suite's image, with that line faked by a
+bind mount: 512 KB, as here, gives 4 MB; 32 768 KB 16 MB; 49 152 KB 24 MB.
+
+A loop doing what `wstest` does per message, 54 000 times in the image: 2 464 MiB
+with the default, 7 808 MiB and rising with 16 MB, flat at 214 MiB with 1 MB.
+`MALLOC_ARENA_MAX=2` changed nothing, `MALLOC_MMAP_THRESHOLD_=65536` lowered the
+peak by a quarter. Whole server runs, all 481/517, the last three capped at 8 GiB
+without swap so that a runaway could kill only its own container:
+
+| `PYPY_GC_NURSERY` | after 12.1 | peak | time |
+|---|---|---|---|
+| `1MB` | 2 204 MiB | 2 851 MiB | 679 s |
+| unset, 4 MB here | 2 621 MiB | 3 605 MiB | 959 s |
+| `16MB` | 4 408 MiB | 5 578 MiB | 1 108 s |
+| `24MB` | 4 025 MiB | 6 916 MiB | 750 s |
+
+The client with `1MB`: 445/517, 2 865 MiB, 810 s, against 3 551 MiB on
+2026-11-19. The times are one run each with other sessions' load beside them.
+
+Both drivers pass `PYPY_GC_NURSERY=1MB` to the suite's container now, and print
+the CPU and its `cache size` line above the memory summary. What this does not
+settle: 24 MB reached 6.9 GiB here, the runner 15 GiB, and whether the red nights
+were the Xeon ones their logs cannot say. The next ones will. Also not explained
+is what holds the 2.8 GiB left at 1 MB.

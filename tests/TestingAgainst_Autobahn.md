@@ -370,7 +370,7 @@ first curves from the runner show the suite as it was on the nights it died. Spl
 several `wstest` processes would not help much either: one compression section on its own climbs
 to about 3 000 MiB.
 
-That leaves the question the three red nights of November asked unanswered: why the same suite
+That left the question the three red nights of November asked unanswered, until 2026-12-05 (below): why the same suite
 reaches 15 000 MiB on the runner when it reaches 3 600 MiB here. They died in 13.4.13 (twice,
 server) and 13.2.17 (client), at 14 516–15 147 MiB, with the demo at 30 MiB. Both drivers now sample the
 container every five seconds, with the case it is on, keep the samples as `wstest-memory.tsv`
@@ -412,6 +412,48 @@ crawled rather than one that was killed. Writing `0` to the container's own `mem
 `/sys/fs/cgroup/docker/<id>/`, as root and for that cgroup only, made the kill land in seconds.
 The client driver was tested the same way: its `fuzzingserver`, capped at 200 MiB, was killed at
 case 275, and the report followed the container line.
+
+### The answer, 2026-12-05: the CPU sizes PyPy's nursery
+
+Two more nights died the same way, the client on 2026-12-04 in 13.2 and the server on 2026-12-05
+in 13.4, both `global_oom`, and this time with curves. The suite was at 5 400 MiB after 12.1 on
+the server and at 4 661 on the client, against 2 476 here, and grew from there to 14 940 and
+14 540.
+
+Hermod's permessage-deflate is always negotiated with `client_no_context_takeover` and
+`server_no_context_takeover`, and without context takeover autobahn's `compress_deflate.py` makes
+a new `zlib.compressobj` and `zlib.decompressobj` for every message. Each holds a few hundred KiB
+of malloc that PyPy's GC does not count and that is released only when a minor collection frees
+its wrapper. How often that happens is set by the size of the nursery, and PyPy sizes the nursery
+from the `cache size` line of `/proc/cpuinfo`. Asked in the suite's own image with
+`PYPYLOG=gc-set-nursery-size:-`, the file bind-mounted with the line changed:
+
+| `cache size` in `/proc/cpuinfo` | nursery |
+|---|---|
+| 512 KB, this machine's AMD CPU | 4 MB |
+| 32 768 KB | 16 MB |
+| 49 152 KB | 24 MB |
+
+An AMD CPU reports its L2 on that line and an Intel CPU its L3, and GitHub's runners are both.
+A loop doing what `wstest` does per message, 54 000 times, peaked at 2 464 MiB with the default,
+was at 7 808 MiB and still rising with 16 MB, and stayed flat at 214 MiB with 1 MB. Whole server
+runs, 481/517 each time, the last three capped at 8 GiB without swap so that a runaway would kill
+its own container and nothing else:
+
+| `PYPY_GC_NURSERY` | after 12.1 | peak |
+|---|---|---|
+| `1MB` | 2 204 MiB | 2 851 MiB |
+| unset, 4 MB here | 2 621 MiB | 3 605 MiB |
+| `16MB` | 4 408 MiB | 5 578 MiB |
+| `24MB` | 4 025 MiB | 6 916 MiB |
+
+The client with `1MB` peaked at 2 865 MiB, against 3 551 on 2026-11-19.
+
+So the CPU decides a large part of it, which would also explain why only some nights died; the
+logs of those nights do not say which CPU they had. It is not all of it: 24 MB reached 6.9 GiB here and the runner 15 GiB, and the 2.8 GiB left at 1 MB come from
+something else. Both drivers now pin `PYPY_GC_NURSERY=1MB`, which takes the CPU out of it, and
+print the CPU and its `cache size` line above the memory summary, so the next night says what it
+ran on. The 1 MB runs were not slower: 679 s for the server and 810 s for the client.
 
 ## When *we* are the one that fails: 12.4.18, and a log that said nothing
 

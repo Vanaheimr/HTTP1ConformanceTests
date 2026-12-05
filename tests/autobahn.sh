@@ -335,6 +335,9 @@ sample_memory() {
 # Diagnostics only: whatever goes wrong in here must never decide the run, and
 # under set -e a failing awk would end the script before the report is read.
 memory_summary() {
+    # The CPU and the line PyPy sizes its nursery from; see the docker run below.
+    awk -F': *' '/^model name/ && m == "" { m = $2 } /^cache size/ && c == "" { c = $2 }
+        END { sub(/[ \t]+$/, "", m); if (m != "") printf "cpu: %s, /proc/cpuinfo cache size %s\n", m, c }' /proc/cpuinfo 2>/dev/null || true
     if [ ! -s "$MEMLOG" ]; then
         echo "suite memory: no samples"
         return 0
@@ -375,8 +378,18 @@ echo "Running Autobahn fuzzingclient (image $image, ws://$ws_host:$ws_port$ws_pa
 # Deliberately not --rm: an auto-removed container takes its exit status with
 # it, and `docker inspect` below is what separates a kernel OOM kill from every
 # other cause of a 137.
+#
+# PYPY_GC_NURSERY, because wstest's memory otherwise depends on the CPU it runs
+# on. Our permessage-deflate is negotiated without context takeover, so wstest
+# makes a fresh zlib compressor and decompressor for every message, a few
+# hundred KiB of malloc each that PyPy's GC does not see and that is freed only
+# when a minor collection frees their wrappers. PyPy sizes its nursery from the
+# "cache size" line of /proc/cpuinfo, which is the L2 on an AMD CPU and the L3
+# on an Intel one: 4 MB here, 16 or 24 MB on a Xeon. A whole server run peaked
+# at 3 605 MiB with 4 MB, 5 578 MiB with 16 MB, and 2 851 MiB with 1 MB, 481/517
+# each time. See docs/BUILD_LOG.md, 2026-12-05.
 # shellcheck disable=SC2086  # $runner and $docker_net are fixed literals or empty
-MSYS_NO_PATHCONV=1 $runner docker run --name "$CONTAINER" -e PYTHONUNBUFFERED=1 $docker_net \
+MSYS_NO_PATHCONV=1 $runner docker run --name "$CONTAINER" -e PYTHONUNBUFFERED=1 -e PYPY_GC_NURSERY=1MB $docker_net \
     -v "$mount_src:/config" \
     -v "$mount_src:/reports" \
     "$image" \
