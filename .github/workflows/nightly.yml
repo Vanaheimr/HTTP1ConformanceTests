@@ -351,9 +351,11 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
+      # 26, not 24: the suite's interim-* tests need a fetch of undici 8,
+      # and Node 24's is undici 7 - see tests/cache-tests.sh.
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26'
 
       - name: Build
         run: dotnet build HTTP1.slnx

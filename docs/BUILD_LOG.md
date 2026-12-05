@@ -7987,3 +7987,33 @@ package management, `NUnit3TestAdapter` 6.4.0, and
 → 10.1.1, the only package that `dotnet list package --outdated` reported for
 either submodule. This repository still has no NuGet references of its own. The
 solution built at once; h1bench broke only when it ran.
+
+## 2026-12-05 — The nightly's cache-tests had never been green: Node 24's fetch
+
+The `cache-tests` job joined the nightly on 2026-11-22, and the first nightly
+to run it, on 2026-11-29, was red, as was every one after it: four of 480 not
+as recorded, all four `interim-*`, all four `harness_fail` with `AbortError`.
+Locally they were what `tests/cache-tests-known.txt` says, `optional_fail` and
+`fail`, because the proxy forwards no interim response.
+
+The difference was Node, not Hermod. For the interim tests the suite gives
+`fetch` a dispatcher of its own undici, pinned to 8.12.3, composed with an
+interceptor that collects the interim responses. That interceptor speaks only
+undici 8's handler API, `onResponseStart` and the rest, and forwards each call
+with `?.`. Node 24's `fetch` is undici 7.30, which hands a dispatcher a handler
+of the older API, `onConnect` and `onHeaders`, so every call is forwarded to a
+method that does not exist. The response never reaches `fetch`, which waits for
+the suite's timeout and aborts. Node 26, which this machine runs, has undici
+8.12.2 in its `fetch`.
+
+Shown with the suite's own interceptor on Node 26, handed a handler of each
+API against a server that writes `102` and then `200`: the new one answered,
+the old one heard nothing in three seconds, while the interceptor had collected
+the `102` either way. `fetch` of undici 7.30.5 calls `dispatch` with
+`onConnect`/`onHeaders`, that of 8.14.1 with `onRequestStart`/`onResponseStart`.
+
+The nightly sets up Node 26 now, and `tests/cache-tests.sh` refuses a Node whose
+`fetch` is older than undici 8, as a failure that says why rather than as a
+skip, which on a runner would be green. Falsified by raising the bar to 9: Node
+26 was refused, exit 1. On Node 26 all 480 are as recorded, on the pin of
+`271cb978`.

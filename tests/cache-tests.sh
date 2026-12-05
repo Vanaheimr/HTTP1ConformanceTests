@@ -110,7 +110,21 @@ node -e '
     const [a, b] = process.versions.node.split(".").map(Number);
     process.exit(a > 22 || (a === 22 && b >= 19) ? 0 : 1)
 ' || skip "node $NODE_VERSION is older than the 22.19 the suite needs"
-note "node:       $NODE_VERSION"
+
+# The suite's four interim-* tests give fetch a dispatcher of the suite's own
+# undici 8, through an interceptor that speaks only undici 8's handler API.
+# A fetch of undici 7 - Node 24's - hands that dispatcher a handler of the
+# older API, which never hears of the response: the four hang until the
+# suite's timeout and end as harness_fail, AbortError. That made the nightly
+# red from its first run on 2026-11-29 to 2026-12-05. Refused, not skipped, so
+# that a runner on such a Node is red and says why, instead of quietly green.
+FETCH_UNDICI="$(node -p 'process.versions.undici')"
+node -e 'process.exit(Number(process.versions.undici.split(".")[0]) >= 8 ? 0 : 1)' || {
+    echo
+    echo "  ${RED}FAIL${OFF}  cache-tests — node $NODE_VERSION's fetch is undici $FETCH_UNDICI; the suite's interim tests need a fetch of undici 8 (Node 26)"
+    exit 1
+}
+note "node:       $NODE_VERSION, its fetch undici $FETCH_UNDICI"
 
 PROXY_EXE="$ROOT/tests/cache-proxy/bin/Debug/net11.0/HermodCacheProxy"
 # The Windows apphost only on Windows - a Windows-built tree carries both, and
