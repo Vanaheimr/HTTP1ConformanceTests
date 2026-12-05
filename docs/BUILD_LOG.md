@@ -7905,3 +7905,85 @@ The falsification was one mutation of the demo's echo: a text message lost or
 gained a character, and a binary message lost its first octet. It turned eight
 of the twelve red, four on each client. The subprotocol and the close do not
 depend on the echo, and stayed green.
+
+## 2026-12-05 — Pin Hermod 271cb978 and Styx e1b3feee, and h1bench's upload
+
+Hermod `7a868082` → `271cb978`, 46 merges and direct commits; Styx `a6b9f9fb`
+→ `e1b3feee`. Most of Hermod's are SMTP's, SSH's and ACME's. Four reach the
+HTTP/1.x stack:
+
+- `059b08a4` gives a request body two limits. `MaxHTTPBodySize` is what a
+  handler that reads `HTTPBodyStream` may be sent, 64 bits and 4 GiB by
+  default. `MaxBufferedHTTPBodySize` is what `HTTPBody` holds in memory, 8 MiB.
+  `Content-Length` may be any number of 64 bits (RFC 9110 §8.6), and a `413`
+  says in `maximumBytes` which limit the body went over.
+- `081eeca4` reads a body its handler left unread and throws it away, up to
+  `MaxDiscardedHTTPBodySize`, 1 MiB, to keep the connection. Beyond that the
+  response says `Connection: close` and the connection ends, as RFC 9112 §9.6
+  has it. Until then the rest was read to its end, gigabytes if the limit
+  allowed them.
+- [Hermod#361](https://github.com/Vanaheimr/Hermod/pull/361) lets the
+  WebSocket client, and SSH over WebSocket, go through a forward proxy with
+  `CONNECT` (RFC 9110 §9.3.6). `HTTPClient` does not offer it.
+- [Hermod#373](https://github.com/Vanaheimr/Hermod/pull/373),
+  [#374](https://github.com/Vanaheimr/Hermod/pull/374) and
+  [#378](https://github.com/Vanaheimr/Hermod/pull/378) decide about a second
+  WebSocket connection of the same identity, admit only a request that was
+  parsed, and have the client try again after a `409`'s `Retry-After`.
+
+Measured on the pinned commits:
+
+| | before | now |
+|---|---:|---:|
+| `Tests.HTTP.` | 2158 | **2197** |
+| the regression selection | 1464 | **1464** |
+| WebSockets | 254 | **270** |
+| the filter CI gates on | 2159 | **2198** |
+| the neighbours | 4139 | **4370** |
+| gate, cleartext / TLS / `--wsl` | 346 / 352 / 560 | **346 / 352 / 560** |
+| `tests/signatures.sh` | 82/82 | **82/82** |
+
+The 39 more under `Tests.HTTP.` are `HTTPBodyLimitsTests`, `ForwardProxyTests`
+and `DefaultLoggingPathTests`, and sixteen WebSocket tests for the duplicate
+connections. None of these fixtures is in the regression selection, which stays
+at 1464. Most of the 231 more neighbours are SMTP's: address literals, SPF
+macros, MTA-STS, DANE, TLS-RPT and the case of a local part. A few are DNS's,
+TCP's and HTTP/3's, for a socket that systemd hands over and for QPACK.
+
+**h1bench's upload had broken.** `tests/h1bench` posts 64 MiB to `/sink`, which
+reads `HTTPBody`. It raised `MaxHTTPBodySize` to let that through, and since
+`059b08a4` that is the limit for streaming, not for buffering. The 8 MiB of
+`MaxBufferedHTTPBodySize` refused the body, and the client saw no response at
+all: `status 0`. h1bench now raises both. It is not in the gate, so nothing
+else would have said so.
+
+**The first measurement was not clean.** It ran beside eight test runs of
+other sessions, with the CPU at 97 %. Three NUnit tests went red, and six of the
+TLS leg's checks, and every one of them waits on a deadline:
+
+- a QUIC handshake within its timeout;
+- a header deadline of 500 ms;
+- an mDNS refresh at 80 % of a lifetime;
+- a TLS response within the harnesses' one-second read window.
+
+The three tests then passed on their own, three times each and still under
+load, and the regression selection passed whole. The TLS leg failed twice more,
+with five testhosts of other sessions beside it, each time on other checks;
+`h1conn`'s first two were among them every time, which is too regular to wave
+away. So the question went to the pins themselves, under the same load: the old
+ones, Hermod `7a868082` with Styx `a6b9f9fb`, at 94 % CPU, and right after them
+the new ones, three times in a row. All four runs were green, 352/352. What
+fails is the load, not the pin. The figures above are from those runs, with
+`Tests.HTTP.` and the neighbours run again whole.
+
+The old Hermod does not build beside the new Styx: Styx's tests now want
+`NUnit3TestAdapter` 6.4.0 and Hermod's at `7a868082` 6.3.1, which NuGet refuses
+as a downgrade (NU1605). An A/B between two Hermod pins moves Styx with it.
+
+**Pins.** Styx moved by eight commits: no compiler warnings left, a
+copy-on-write `ConcurrentList`, a tokenizer for the CLI's quotes, central
+package management, `NUnit3TestAdapter` 6.4.0, and
+[Styx#5](https://github.com/Vanaheimr/Styx/pull/5), `coverlet.collector` 10.1.0
+→ 10.1.1, the only package that `dotnet list package --outdated` reported for
+either submodule. This repository still has no NuGet references of its own. The
+solution built at once; h1bench broke only when it ran.

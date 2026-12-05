@@ -203,14 +203,18 @@ if (Wanted("get") || Wanted("download") || Wanted("upload") || Wanted("connect")
     var largeBody = new Byte[payloadMiB * 1024 * 1024];
     Random.Shared.NextBytes(largeBody);
 
-    // The default request-body ceiling is 8 MiB (AHTTPPDU.DefaultMaxHTTPBodySize),
-    // which the upload scenario is deliberately larger than. Raising it here is
-    // a benchmark decision, not a recommendation: a server that accepts 64 MiB
-    // request bodies from anyone has made a different decision than this default.
+    // A request body held in memory by HTTPBody is limited to 8 MiB by default
+    // (MaxBufferedHTTPBodySize), which the upload scenario is deliberately larger
+    // than; /sink reads HTTPBody. Raising it here is a benchmark decision, not a
+    // recommendation: a server that buffers 64 MiB request bodies from anyone has
+    // made a different decision than this default. Since Hermod 271cb978 the
+    // streamed limit (MaxHTTPBodySize, 4 GiB) and the buffered one are two: a
+    // benchmark that raised only the first got no response at all.
     var server = new HTTPServer(
-                     TCPPort:          IPPort.Zero,
-                     MaxHTTPBodySize:  (UInt64) (payloadMiB + 8) * 1024 * 1024,
-                     AutoStart:        true
+                     TCPPort:                  IPPort.Zero,
+                     MaxHTTPBodySize:          (UInt64) (payloadMiB + 8) * 1024 * 1024,
+                     MaxBufferedHTTPBodySize:  (UInt64) (payloadMiB + 8) * 1024 * 1024,
+                     AutoStart:                true
                  );
 
     var api = new HTTPAPI(server);
