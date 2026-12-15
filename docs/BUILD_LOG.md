@@ -8073,3 +8073,21 @@ with `PYPY_GC_MAJOR_COLLECT=1.2` instead of 1.82:
 The server run reached 13.7 and was stopped by the driver's cap, so it has no
 report. Left out for that reason: the nursery is the setting that decides, and
 2.8 GiB fits any runner.
+
+## 2026-12-15 — RFC 9849, Encrypted Client Hello: a row that says no
+
+The question was whether this stack can do ECH. It cannot, and the matrix now
+says so under "TLS & transport" rather than by leaving the RFC out. TLS here
+is `SslStream`, and the reference assembly of `System.Net.Security` in .NET
+11.0.1 has no ECH API: the ClientHello-related members it does have,
+`SslClientHelloInfo`, `TryGetClientHelloBytes` and `GetClientHelloLength`, read
+a ClientHello and do not encrypt one. No ECH support in Schannel turned up;
+OpenSSL has it since 4.0, and .NET does not reach it. Since `SslStream` builds
+the ClientHello, ECH cannot be layered on from outside.
+
+The place it could come from is Hermod's own TLS 1.3 handshake engine under
+`QUIC/TLS/`, which builds its ClientHello itself and already has X25519 (from
+BouncyCastle), HKDF and AES-GCM, the default HPKE suite's parts. That makes it
+HTTP/3's first, and the work was handed to the HTTP/3 sibling. For HTTP/1.1 it
+would also take a TLS record layer over that engine, on the path the raw public
+keys already take past `SslStream` on the same port.
