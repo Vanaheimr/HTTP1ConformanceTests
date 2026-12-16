@@ -8255,3 +8255,26 @@ suites" under *Build & test* is a copy of the filter in
 `ResponseBodyStreamDisposalTests` were missing. Anyone who ran it got 47
 fixtures, not the selection the coverage table counts. It is the fifty-four
 now, and the line above it says that it is a copy to compare at each pin.
+
+## 2026-12-16 — Pin Hermod 9e527b6e: an HTTP/2 test that raced
+
+The pin moves from `f7c9eb2a` to `9e527b6e`, the merge of
+[Hermod#519](https://github.com/Vanaheimr/Hermod/pull/519). It changes two
+files, both in `HermodTests/HTTP2/`: `ServerWriteBatchingTests` now waits
+until the answer to its ping has been sent before the handler answers, so
+that the response's HEADERS and DATA can no longer go out in one write. That
+was the failure on the Linux runner of #515. No library code changed, and
+nothing an HTTP/1.x filter selects did either. Measured on `9e527b6e`:
+
+| | `f7c9eb2a` | `9e527b6e` |
+|---|---:|---:|
+| `Tests.HTTP.` | 2248 | **2248** |
+| the regression selection | 1470, 54 names | **1470**, 54 names |
+| WebSockets | 315 | **315** |
+| the filter CI gates on | 2249 | **2249** |
+| the neighbours | 5346 | **5346** |
+| gate, cleartext | 346 | **346** |
+
+All passed on the first run. As for `f7c9eb2a`, the TLS and `--wsl` legs,
+the signatures and Autobahn were not run again: the demo host is built from
+the same library code as on `3e81892b`, where they were measured this morning.
