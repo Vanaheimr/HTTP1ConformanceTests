@@ -8091,3 +8091,25 @@ BouncyCastle), HKDF and AES-GCM, the default HPKE suite's parts. That makes it
 HTTP/3's first, and the work was handed to the HTTP/3 sibling. For HTTP/1.1 it
 would also take a TLS record layer over that engine, on the path the raw public
 keys already take past `SslStream` on the same port.
+
+## 2026-12-16 — Ten nights with the nursery pinned
+
+Read from the nightly logs, 2026-12-06 to 2026-12-15, nothing downloaded.
+
+Autobahn passed every night on both sides, 481/517 and 445/517. The suite
+peaked at 2 912–3 238 MiB as the server's peer and 2 584–3 188 MiB as the
+client's, against 14 516–15 147 MiB on the nights it was killed. The CPU line
+added on 2026-12-05 shows seven models: AMD EPYC 7763, 9V74 and 9V45, reporting
+512 or 1 024 KB, and Intel Xeon Platinum 8370C and 8573C and Xeon 6975P-C and
+6973P-C, reporting 49 152, 266 240 and 491 520 KB. Without the pin those would
+have meant very different nurseries; with it the peaks do not sort by CPU. The
+table is in `tests/TestingAgainst_Autobahn.md`.
+
+cache-tests ran under Node 26.13.1, whose fetch is undici 8.12.4, and read
+"all 480 as recorded" every night: 285 pass, 94 yes, 101 rows in
+`tests/cache-tests-known.txt`.
+
+The one red night, 2026-12-11, was `proxies`: Docker Hub's token endpoint
+answered `500 Internal Server Error` while pulling `haproxy:3.4-alpine`, before
+any proxy ran. Its other twelve jobs passed, and the four nights after it were
+green.

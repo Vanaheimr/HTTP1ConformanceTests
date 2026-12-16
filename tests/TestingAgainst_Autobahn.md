@@ -455,6 +455,20 @@ here and the runner 15 GiB. Both drivers now pin `PYPY_GC_NURSERY=1MB`, which ta
 it, and print the CPU and its `cache size` line above the memory summary, so the next night says
 what it ran on. The 1 MB runs were not slower: 679 s for the server and 810 s for the client.
 
+The ten nights after it, 2026-12-06 to 2026-12-15, ran on seven CPU models with five different
+`cache size` lines, and the pin held on all of them, at 481/517 and 445/517 every time:
+
+| `cache size` in `/proc/cpuinfo` | CPU | server peak | client peak |
+|---|---|---|---|
+| 512 KB | AMD EPYC 7763 | 3 238 MiB | 2 798, 2 811 MiB |
+| 1 024 KB | AMD EPYC 9V74, 9V45 | 2 919–3 168 MiB | 2 584–3 188 MiB |
+| 49 152 KB | Intel Xeon Platinum 8370C | | 3 017 MiB |
+| 266 240 KB | Intel Xeon Platinum 8573C | 3 031, 3 202 MiB | |
+| 491 520 KB | Intel Xeon 6975P-C, 6973P-C | 2 912–3 191 MiB | 3 006 MiB |
+
+The spread within one CPU is as wide as the spread between them. Why 24 MB reached 6.9 GiB here
+and the runner 15 GiB stays unexplained; with the nursery pinned, nothing depends on it any more.
+
 What is left at 1 MB is the same zlib memory, waiting for a major collection instead of a minor
 one. With `PYPYLOG=gc-collect-done` over section 12.1 alone, PyPy's own heap never passed about
 25 MB in its arenas and 50 MB raw-malloced, and its next major collection was due at about 74 MB,
