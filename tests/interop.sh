@@ -269,11 +269,26 @@ else
         # on a line rather than on a guess at a startup delay. Everything here
         # is loopback *inside* the peer environment: no VM boundary to cross,
         # which is also why this half works unchanged in CI.
+        #
+        # No LISTENING line means no h1peer run. Until 2026-12-16 h1peer ran
+        # anyway, and on a port something else held it measured that something:
+        # a container's Apache on 18080 read as "h1peer/go (1/7)", six checks
+        # our client had not failed against Go. A server that did not start is
+        # one failure with its own log as the reason, not a verdict on the client.
         local output
         output="$(peer "($command $port > /tmp/h1peer-$label.log 2>&1 &) ; \
                         for i in \$(seq 1 60); do grep -q LISTENING /tmp/h1peer-$label.log 2>/dev/null && break; sleep 0.5; done ; \
-                        dotnet '$H1PEER_PATH' --base http://127.0.0.1:$port --peer $label 2>&1 ; \
+                        if grep -q LISTENING /tmp/h1peer-$label.log 2>/dev/null; then \
+                            dotnet '$H1PEER_PATH' --base http://127.0.0.1:$port --peer $label 2>&1 ; \
+                        else \
+                            echo 'H1PEER-SERVER-NOT-LISTENING' ; tail -3 /tmp/h1peer-$label.log 2>/dev/null ; \
+                        fi ; \
                         pkill -f '$command' > /dev/null 2>&1 ; true")"
+
+        if printf '%s\n' "$output" | grep -q 'H1PEER-SERVER-NOT-LISTENING'; then
+            failure "h1peer/$label — the $label server never listened on $port, our client not run" "$(printf '%s\n' "$output" | awk 'f; /H1PEER-SERVER-NOT-LISTENING/ { f = 1 }' | tr '\n' ' ')"
+            return 0
+        fi
 
         local verdict
         verdict="$(printf '%s\n' "$output" | grep -E 'checks passed' | tail -1)"

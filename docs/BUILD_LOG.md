@@ -8191,3 +8191,28 @@ it. About 670 of the 957 more neighbours are SMTP's and about 220 DNS's.
 
 Autobahn ran in the Linux-built clone in WSL, as the nightly does, and reached
 both floors with no hard failure.
+
+## 2026-12-16 — interop.sh: a peer server that never listened is not a verdict on our client
+
+The pin of `3e81892b` showed `h1peer/go (1/7)` because a container of another
+project held 127.0.0.1:18080 inside WSL. `tests/interop.sh` waited up to 30 s
+for the Go server's `LISTENING` line, did not get it, and ran h1peer anyway,
+against that container's Apache: six checks failed that our client had not
+failed against Go, and the run said nothing about Go at all.
+
+h1peer now runs only after the line has come. Without it the driver records
+one failure, labelled with the cause, and puts the server's own log under it:
+
+    ✗ h1peer/go — the go server never listened on 18080, our client not run
+        listen tcp 127.0.0.1:18080: bind: address already in use exit status 1
+
+That label is also what the gate's summary shows, as it lists only the `✗`
+lines. Checked against the same container still holding the port: the leg
+read 70/71 with that one line, where it had read 71/77 with six checks
+blamed on the client. Node's server on 18081 took the path that runs h1peer,
+7/7. The ports stay fixed; a busy one is now said, not mismeasured.
+
+[Hermod#518](https://github.com/Vanaheimr/Hermod/pull/518) names
+`ResponseBodyStreamDisposalTests` in the regression selection, fifty-four
+names, 1470 tests on the branch. The figures here move when it is merged and
+pinned.
