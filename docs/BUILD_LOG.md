@@ -8113,3 +8113,16 @@ The one red night, 2026-12-11, was `proxies`: Docker Hub's token endpoint
 answered `500 Internal Server Error` while pulling `haproxy:3.4-alpine`, before
 any proxy ran. Its other twelve jobs passed, and the four nights after it were
 green.
+
+## 2026-12-16 — RFC 9849: HTTP/3 has ECH, HTTP/1.1 still does not
+
+The HTTP/3 sibling built what the 2026-12-15 entry handed it: HPKE and
+ECHConfigList ([Hermod#513](https://github.com/Vanaheimr/Hermod/pull/513)), ECH in
+the handshake for the client and a shared-mode server (#514), and the
+configuration from DNS, the one retry and GREASE in `Http3Client` (#517), on
+Hermod master `3e81892b`. Checked here only that the three are merged and that
+`Hermod/QUIC/TLS/Ech/` and its four test fixtures are on that commit; the
+measurement, including a live handshake against cloudflare-quic.com, is
+HTTP3ConformanceTests'. This repository's pin, `271cb978`, predates all three,
+and the README's row stays ❌ for HTTP/1.1: `SslStream` still has no ECH, and
+reusing the QUIC engine over TCP needs a TLS record layer nobody has written.
