@@ -8126,3 +8126,68 @@ measurement, including a live handshake against cloudflare-quic.com, is
 HTTP3ConformanceTests'. This repository's pin, `271cb978`, predates all three,
 and the README's row stays ❌ for HTTP/1.1: `SslStream` still has no ECH, and
 reusing the QUIC engine over TCP needs a TLS record layer nobody has written.
+
+## 2026-12-16 — Pin Hermod 3e81892b: ECH for HTTP/3, and for HTTP/1.x a stream closed once sent
+
+Hermod `271cb978` → `3e81892b`, 296 commits; Styx stays at `e1b3feee`, against
+which the new Hermod builds with no error and no warning. Most of them are
+SMTP's, DNS's (DNS Push and DSO), ACME's and the QUIC TLS engine's, where
+[Hermod#513](https://github.com/Vanaheimr/Hermod/pull/513),
+[#514](https://github.com/Vanaheimr/Hermod/pull/514) and
+[#517](https://github.com/Vanaheimr/Hermod/pull/517) put RFC 9849 for HTTP/3.
+`e494e0be` turns on .NET 11's `runtime-async=on` in every Hermod project, which
+changes how every `async` method in the stack is compiled. What reaches the
+HTTP/1.x stack:
+
+- `f4edb53b`: the server disposes a response's body stream once it is sent,
+  sent halfway or not at all (`HEAD`, `304`). A handler's stream, a file over
+  16 MiB from `ServeStatic` among them, stayed open until the garbage
+  collector came, and on Windows such a file could then be neither replaced
+  nor deleted. A `ChunkedTransferEncodingStream` is left alone.
+- `bc8ad0fd`: `AHTTPServer.FormatRefusal` lets the application shape the body
+  of a request refused while it is read, such as an encoded `/` in a path
+  segment or a header that cannot be read. The status and the closing of the
+  connection stay as before.
+- `0e5a8b85`: `MaxHTTPBodySize` and `BodyReadTimeout` can change while the
+  server runs.
+- WebSockets: continuity tokens (`fd00b64f`), with which a client replaces its
+  own earlier connection of the same identity at once; the channels of an EVQI
+  channel session over HTTP/1.x (`c8864578`, `0d61e346`); and `tls-alpn-01` on
+  a WebSocket server's own port (`425957bc`).
+
+Measured on the pinned commits:
+
+| | before | now |
+|---|---:|---:|
+| `Tests.HTTP.` | 2197 | **2248** |
+| the regression selection | 1464 | **1465** |
+| WebSockets | 270 | **315** |
+| the filter CI gates on | 2198 | **2249** |
+| the neighbours | 4370 | **5327** |
+| gate, cleartext / TLS / `--wsl` | 346 / 352 / 560 | **346 / 352 / 560** |
+| `tests/signatures.sh` | 82/82 | **82/82** |
+| Autobahn, server / client | 481 / 445 | **481 / 445**, peaks 3 173 / 2 935 MiB |
+
+The 51 more under `Tests.HTTP.` are 45 WebSocket tests, `ResponseBodyStreamDisposalTests`'
+five, and one in `HTTP11AuditRegressionTests` for `FormatRefusal`, which is the
+one more in the selection. `ResponseBodyStreamDisposalTests` drives the server
+over the wire and is the kind of fixture the selection exists for, but
+`f4edb53b` did not add its name to `Hermod/HTTP1/README.md`, so it is not in
+it. About 670 of the 957 more neighbours are SMTP's and about 220 DNS's.
+
+**Two legs were red first, and neither was the pin.**
+
+- The TLS leg read 351/352 once, with two other sessions' testhosts running
+  beside it: curl's "Bearer token → 200". Run alone, the TLS curl matrix passed
+  three times, 105/105, and then the whole leg 352/352.
+- The `--wsl` leg read 554/560. All six were `h1peer/go`, our `HTTPClient`
+  against Go's `net/http`, reading 1/7. The Go server had never started:
+  `bind: address already in use` on 127.0.0.1:18080, which a container of
+  another project had held for 28 hours. `tests/interop.sh` waits for the
+  server's `LISTENING` line, finds none, and runs h1peer anyway, here against
+  that container's Apache. On 18095, with the same h1peer build, the Go peer
+  read 7/7. So the 560 is 554 from the leg and the other six from a run of
+  their own.
+
+Autobahn ran in the Linux-built clone in WSL, as the nightly does, and reached
+both floors with no hard failure.
