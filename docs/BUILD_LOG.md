@@ -8216,3 +8216,42 @@ blamed on the client. Node's server on 18081 took the path that runs h1peer,
 `ResponseBodyStreamDisposalTests` in the regression selection, fifty-four
 names, 1470 tests on the branch. The figures here move when it is merged and
 pinned.
+
+## 2026-12-16 — Pin Hermod f7c9eb2a: fifty-four names in the selection
+
+[Hermod#518](https://github.com/Vanaheimr/Hermod/pull/518) is merged, and the
+pin moves from `3e81892b` to its merge, `f7c9eb2a`. Between them are only
+that README and SMTP's [#516](https://github.com/Vanaheimr/Hermod/pull/516),
+a postmaster in quoted form. Measured on `f7c9eb2a`:
+
+| | `3e81892b` | `f7c9eb2a` |
+|---|---:|---:|
+| `Tests.HTTP.` | 2248 | **2248** |
+| the regression selection | 1465, 53 names | **1470**, 54 names |
+| WebSockets | 315 | **315** |
+| the filter CI gates on | 2249 | **2249** |
+| the neighbours | 5327 | **5346** |
+| gate, cleartext | 346 | **346** |
+
+The 19 more neighbours are #516's. No HTTP code changed, so the TLS and
+`--wsl` legs, the signatures and Autobahn were not run again; they stand as
+measured on `3e81892b` the same morning.
+
+The first run of CI's filter read 2248 of 2249:
+`Each_Request_On_A_KeptAlive_Connection_Gets_Its_Own_Header_Deadline` found
+its connection closed before its fifth request. The test waits 200 ms before
+each request against a header deadline of 500 ms, which leaves 300 ms of
+margin. Two testhosts of other sessions ran beside it. It had passed in the
+`Tests.HTTP.` run minutes before. Alone it passed ten times out of ten, and
+the whole filter right after it passed 2249 of 2249. This is the 2026-12-05
+pattern again: a deadline under load, not the pin.
+
+**The filter our README printed had 47 names.** "The Hermod-side regression
+suites" under *Build & test* is a copy of the filter in
+`Hermod/HTTP1/README.md`, and nobody had copied it again since 2026-11-21:
+`ClientCertificateFieldsTests`, `ContentTypeFieldTests`,
+`MultipartFormDataTests`, `RepeatedFieldLinesTests`,
+`TransferCodingDecodingTests`, `MessageSignatureTests` and now
+`ResponseBodyStreamDisposalTests` were missing. Anyone who ran it got 47
+fixtures, not the selection the coverage table counts. It is the fifty-four
+now, and the line above it says that it is a copy to compare at each pin.
