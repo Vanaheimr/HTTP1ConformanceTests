@@ -8278,3 +8278,47 @@ nothing an HTTP/1.x filter selects did either. Measured on `9e527b6e`:
 All passed on the first run. As for `f7c9eb2a`, the TLS and `--wsl` legs,
 the signatures and Autobahn were not run again: the demo host is built from
 the same library code as on `3e81892b`, where they were measured this morning.
+
+## 2026-12-17 — Pin Hermod c9fd1b68: the kept-alive header deadline test gets its margin
+
+Yesterday's flake of
+`Each_Request_On_A_KeptAlive_Connection_Gets_Its_Own_Header_Deadline` is
+fixed upstream in [Hermod#521](https://github.com/Vanaheimr/Hermod/pull/521),
+and the pin moves from `9e527b6e` to its merge, `c9fd1b68`. The test paused
+200 ms before each request against a header deadline of 500 ms. That pause is
+what the deadline bounds, so 300 ms was all the margin it had. Now the pause
+is 100 ms against 1 000 ms. The requests no longer stop at a fixed five; they
+go on until the connection is twice the deadline old. A deadline that ran for
+the whole connection therefore still fails the test, however slow the
+machine. With the reset in `AHTTPServer` commented out, it failed at request
+9, 1 049 ms in.
+
+Between the pins are also SMTP's
+[#520](https://github.com/Vanaheimr/Hermod/pull/520), an Argus fix, and
+`a942981b`: `ATCPServer.MaxConnectionsPerAddress`. It is off by default, but
+the commit also moves the point at which a connection's slot is freed, on the
+accept path the demo host uses too. So this pin was measured in full, not
+only the NUnit side:
+
+| | `9e527b6e` | `c9fd1b68` |
+|---|---:|---:|
+| `Tests.HTTP.` | 2248 | **2248** |
+| the regression selection | 1470, 54 names | **1470**, 54 names |
+| WebSockets | 315 | **315** |
+| the filter CI gates on | 2249 | **2249** |
+| the neighbours | 5346 | **5375** |
+| gate, cleartext | 346 | **346** |
+| gate, TLS | 352 | **352** |
+| `--wsl` | 560 | **553 + 7** |
+
+The 29 more neighbours are SMTP's 20, from #520, and the nine
+`ConnectionsPerAddressTests`.
+
+`--wsl` read 553 of 554. Port 18080 inside WSL was held again by another
+project's container, and `tests/interop.sh` said so, as it has since
+yesterday: "the go server never listened on 18080, our client not run".
+Before that fix, the same cause had read as one failure of our client. On
+port 18095, the same h1peer build passed Go's seven of seven.
+
+Autobahn and the signatures were not run again. The nightly runs both on this
+pin tonight.
