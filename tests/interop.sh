@@ -254,7 +254,7 @@ else
 
     run_peer_server() {
 
-        local label="$1" command="$2" runtime="$3" port="$4"
+        local label="$1" command="$2" runtime="$3"
 
         wants "$label" || return 0
 
@@ -262,8 +262,6 @@ else
             skipped "h1peer/$label" "$runtime not installed where the peers run"
             return 0
         fi
-
-        echo "    ${DIM}$label server${OFF}"
 
         # The peer prints LISTENING <port> once it is accepting, so the wait is
         # on a line rather than on a guess at a startup delay. Everything here
@@ -275,20 +273,29 @@ else
         # a container's Apache on 18080 read as "h1peer/go (1/7)", six checks
         # our client had not failed against Go. A server that did not start is
         # one failure with its own log as the reason, not a verdict on the client.
+        #
+        # The port is the one the server was given by the system, read back from
+        # its LISTENING line, not a fixed one. 18080 and 18081 were fixed until
+        # 2026-12-17, and a container of another project held 18080 inside WSL
+        # on two days running, which made every --wsl run on this machine red.
         local output
-        output="$(peer "($command $port > /tmp/h1peer-$label.log 2>&1 &) ; \
+        output="$(peer "($command > /tmp/h1peer-$label.log 2>&1 &) ; \
                         for i in \$(seq 1 60); do grep -q LISTENING /tmp/h1peer-$label.log 2>/dev/null && break; sleep 0.5; done ; \
-                        if grep -q LISTENING /tmp/h1peer-$label.log 2>/dev/null; then \
-                            dotnet '$H1PEER_PATH' --base http://127.0.0.1:$port --peer $label 2>&1 ; \
+                        port=\$(sed -n 's/^LISTENING \([0-9][0-9]*\).*/\1/p' /tmp/h1peer-$label.log 2>/dev/null | head -1) ; \
+                        if [ -n \"\$port\" ]; then \
+                            echo \"H1PEER-SERVER-PORT \$port\" ; \
+                            dotnet '$H1PEER_PATH' --base http://127.0.0.1:\$port --peer $label 2>&1 ; \
                         else \
                             echo 'H1PEER-SERVER-NOT-LISTENING' ; tail -3 /tmp/h1peer-$label.log 2>/dev/null ; \
                         fi ; \
                         pkill -f '$command' > /dev/null 2>&1 ; true")"
 
         if printf '%s\n' "$output" | grep -q 'H1PEER-SERVER-NOT-LISTENING'; then
-            failure "h1peer/$label — the $label server never listened on $port, our client not run" "$(printf '%s\n' "$output" | awk 'f; /H1PEER-SERVER-NOT-LISTENING/ { f = 1 }' | tr '\n' ' ')"
+            failure "h1peer/$label — the $label server never listened, our client not run" "$(printf '%s\n' "$output" | awk 'f; /H1PEER-SERVER-NOT-LISTENING/ { f = 1 }' | tr '\n' ' ')"
             return 0
         fi
+
+        echo "    ${DIM}$label server on port $(printf '%s\n' "$output" | sed -n 's/^H1PEER-SERVER-PORT //p' | head -1)${OFF}"
 
         local verdict
         verdict="$(printf '%s\n' "$output" | grep -E 'checks passed' | tail -1)"
@@ -317,8 +324,8 @@ else
 
     }
 
-    run_peer_server go   "go run server.go"   go   18080
-    run_peer_server node "node server.mjs"    node 18081
+    run_peer_server go   "go run server.go"   go
+    run_peer_server node "node server.mjs"    node
 
 fi
 

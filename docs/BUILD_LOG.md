@@ -8322,3 +8322,14 @@ port 18095, the same h1peer build passed Go's seven of seven.
 
 Autobahn and the signatures were not run again. The nightly runs both on this
 pin tonight.
+
+## 2026-12-17 — interop.sh: the peer servers take a port the system gives them
+
+`tests/interop.sh` started the Go and Node peer servers on the fixed ports
+18080 and 18081. On 2026-12-16 and again on 2026-12-17, a container of
+another project held 18080 inside WSL, so every `--wsl` run on this machine
+was red. Since yesterday it was at least red for the right reason. Both
+servers already picked a free port when given none and printed it on their
+`LISTENING` line; `interop.sh` now gives them none and reads the port back
+from that line. With the container still on 18080, `--wsl --filter peers`
+reads 77/77: Go on 35761, Node on 46187, and no server left behind.
