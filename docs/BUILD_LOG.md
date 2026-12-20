@@ -8355,9 +8355,10 @@ It is always the last of the 25, index 24, and it is no longer reachable once
 a 26th connection has been opened. So something holds the most recently
 accepted connection until the next one comes, and only in a Debug build: the
 signature of an async method's local, which a Debug build keeps for the
-lifetime of the method. It is not the accept loop of `ATCPServer`. With its
-`client` handed on as a copy and cleared afterwards, the test still failed
-three of three. The GC root itself is not found yet.
+lifetime of the method. Clearing `client` in `ATCPServer`'s accept loop after
+handing it on changed nothing: the test still failed three of three. That
+was read as "not the accept loop", and it was the accept loop after all; the
+next entry has the GC root.
 
 **The nightly's `against-hermod-master`: Styx's own submodule.** Since
 2026-12-16, Styx's master has had a submodule of its own,
@@ -8374,3 +8375,70 @@ error and no warning.
 **cache-tests, 2026-12-19 only:** `y2038-s-maxage-2147483648` read
 `setup_fail` where `pass` is recorded, one run in three, with one `retry` in
 the same run. It is watched rather than recorded.
+
+## 2026-12-20 — Pin Hermod 8c63a529 and Styx 4d5a165f: the accept loop holds no client it handed on
+
+The GC root of the previous entry, found with `dotnet-dump` in the Linux
+Debug build in WSL, with the test paused once a token source was still
+reachable:
+
+```
+TcpListener's socket -> pending AcceptOperation -> CallbackNode (server token)
+  -> AwaitableSocketAsyncEventArgs -> RuntimeAsyncTask<TcpClient>   (the 26th accept)
+  -> RuntimeAsyncTaskContinuation -> AcceptClientsAsync's continuation
+  -> TcpClient (the 25th, disposed) -> Socket -> SocketAsyncContext
+  -> cached BufferMemoryReceiveOperation -> CallbackNode -> Registrations
+  -> the connection's Linked1CancellationTokenSource
+```
+
+No `WebSocketServerConnection` was left on the heap, only its token source.
+Hermod is built with `runtime-async=on`. A suspended method keeps what it
+needs after the await in one continuation object for as long as it runs, and
+unoptimised, as in Debug, that is every local, the dead ones included.
+`ATCPServer.AcceptClientsAsync` was such a method. Waiting for the next
+client, it still held the last one in a compiler temporary of the await. That
+is why clearing `client` changed nothing. On Windows the loop held the client
+as well. Only Linux's `SocketAsyncContext`, whose cached receive operation
+keeps its old registration, leads on from the disposed client to the token,
+so the test only failed there.
+
+Fixed upstream in [Hermod#528](https://github.com/Vanaheimr/Hermod/pull/528):
+each accept runs in `AcceptClientAsync`, a call of its own, and the loop only
+calls it. Its regression test, `Tests.TCP.AcceptLoopRetentionTests`, asks for
+the client itself, so it fails on Windows too: without the fix, Debug, "1 of
+3 clients of ended connections are still reachable", three runs of three. In
+Release it passes either way, so Hermod's CI cannot see it go red, and our
+CI's filter does not reach `Tests.TCP`. The token tests are what this
+repository's Debian leg runs. In the Linux Debug build they failed three runs
+of three before the fix and passed three of three after. The full Hermod
+suite, Debug, Windows, `TestCategory!=LiveDNS`: 9 894 passed, 1 skipped.
+
+Hermod's master needs Styx's master since
+[Hermod#524](https://github.com/Vanaheimr/Hermod/pull/524), for the
+`MetrologicalCBOR` namespace, so Styx moves from `e1b3feee` to `4d5a165f`,
+with its own submodule `libs/MetrologicalCBOR.NET` at `0254082c`. CI and the
+nightly check out `submodules: recursive` and get it. `tests/http-garden`'s
+Dockerfile clones Styx itself and did not, and now runs
+`git submodule update --init --recursive` after the checkout.
+
+| | `c9fd1b68` | `8c63a529` |
+|---|---:|---:|
+| `Tests.HTTP.` | 2248 | **2254** |
+| the regression selection | 1470, 54 names | **1470**, 54 names |
+| WebSockets | 315 | **315** |
+| the filter CI gates on | 2249 | **2255** |
+| the neighbours | 5375 | **5385** |
+| gate, cleartext | 346 | **346** |
+| gate, TLS | 352 | **352** |
+| `--wsl` | 553 + 7 | **560** |
+
+The 6 more in `Tests.HTTP.` are `HTTPBodyLimitsTests`', from `92a80d7b`: a
+body nobody reads is waited for no longer than the receive timeout. That
+fixture is not in the selection. The 10 more neighbours are SMTP's 9, from
+[Hermod#523](https://github.com/Vanaheimr/Hermod/pull/523), and
+`AcceptLoopRetentionTests`. `--wsl` is whole again: the peer servers now take
+a port the system gives them, and the other project's container on 18080 no
+longer matters.
+
+Whether the Debian leg is green is for its first CI run on this pin to say;
+PLAN.md's row says so too. Autobahn and the signatures were not run again.

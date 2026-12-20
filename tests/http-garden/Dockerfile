@@ -42,13 +42,16 @@ ENV DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 # Two repositories, because Hermod.csproj references ..\..\Styx\Styx\Styx.csproj
 # and expects the two checkouts to be siblings. Styx is pinned separately for
 # the same reason Hermod is: "the bug is in Hermod at <sha>" is only a
-# statement if everything under it is fixed too.
+# statement if everything under it is fixed too. Since 2026-12-16 Styx has a
+# submodule of its own, libs/MetrologicalCBOR.NET, which Styx.csproj builds:
+# it comes in at the commit that Styx pins, as everything else here does.
 
 ARG STYX_REPO=https://github.com/Vanaheimr/Styx
 ARG STYX_VERSION
 RUN mkdir -p /app/src \
  && git clone --quiet "$STYX_REPO" /app/src/Styx \
- && git -C /app/src/Styx checkout --quiet "$STYX_VERSION"
+ && git -C /app/src/Styx checkout --quiet "$STYX_VERSION" \
+ && git -C /app/src/Styx submodule update --quiet --init --recursive
 
 ARG APP_REPO=https://github.com/Vanaheimr/Hermod
 ARG APP_BRANCH=master
