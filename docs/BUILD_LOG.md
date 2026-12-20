@@ -8333,3 +8333,44 @@ servers already picked a free port when given none and printed it on their
 `LISTENING` line; `interop.sh` now gives them none and reads the port back
 from that line. With the container still on 18080, `--wsl --filter peers`
 reads 77/77: Go on 35761, Node on 46187, and no server left behind.
+
+## 2026-12-20 — Four days of a red Debian leg, and a nightly job that could not build
+
+Nobody had looked at CI since 2026-12-16. Every push since the pin of
+`3e81892b` was red on the Debian leg, and every nightly since 2026-12-17 was
+red too. The pin entries of `3e81892b`, `f7c9eb2a`, `9e527b6e` and
+`c9fd1b68` each said "2249" for CI's filter. That was measured on Windows,
+and PLAN.md's row said "both legs". It is corrected now.
+
+**The Debian leg: `WebSocketConnectionTokenTests`, in Debug on Linux.**
+`AnEndedConnectionLeavesNothingOnTheServersToken` and
+`NorDoesOneLentToAnHTTPPath` arrived with `3e81892b`. Both report "1 of 25
+ended connections are still held by the server's token". In the Linux-built
+clone in WSL they failed three runs of three in Debug and passed three of
+three in Release. Hermod's own CI tests Release and is green. This repository
+tests Debug, because the demo host is built that way, and so is red. On
+Windows they pass in Debug as well, which is why no local measurement saw it.
+
+It is always the last of the 25, index 24, and it is no longer reachable once
+a 26th connection has been opened. So something holds the most recently
+accepted connection until the next one comes, and only in a Debug build: the
+signature of an async method's local, which a Debug build keeps for the
+lifetime of the method. It is not the accept loop of `ATCPServer`. With its
+`client` handed on as a copy and cleared afterwards, the test still failed
+three of three. The GC root itself is not found yet.
+
+**The nightly's `against-hermod-master`: Styx's own submodule.** Since
+2026-12-16, Styx's master has had a submodule of its own,
+`libs/MetrologicalCBOR.NET`. The job moved each submodule to master with
+`git submodule foreach 'git fetch origin master && git checkout FETCH_HEAD'`,
+which left that one uninitialized, and Styx did not compile: CS0234 on
+`MetrologicalCBOR`, CS0246 on `Meter`. The step now runs
+`git submodule update --init --recursive` inside each master, and the summary
+lists the submodules recursively. In a fresh clone in WSL the old step leaves
+it `-` (uninitialized); the new one checks out `0254082c`, and `HTTP1.slnx`
+builds against Hermod master `65efa8db` and Styx master `4d5a165f` with no
+error and no warning.
+
+**cache-tests, 2026-12-19 only:** `y2038-s-maxage-2147483648` read
+`setup_fail` where `pass` is recorded, one run in three, with one `retry` in
+the same run. It is watched rather than recorded.

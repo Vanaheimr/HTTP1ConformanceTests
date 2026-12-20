@@ -586,12 +586,17 @@ jobs:
         shell: bash
         run: |
           git config --global --add safe.directory '*'
-          git submodule foreach 'git fetch origin master && git checkout FETCH_HEAD'
+          # The checkout above fetched the submodules that the PINNED revisions
+          # name. A master may name others: Styx's has had its own submodule,
+          # libs/MetrologicalCBOR.NET, since 2026-12-16, and without it Styx
+          # does not compile. Each master's own submodules come in as that
+          # master pins them.
+          git submodule foreach 'git fetch origin master && git checkout FETCH_HEAD && git submodule update --init --recursive'
           {
             echo '### Submodule revisions under test'
             echo
             echo '```'
-            git submodule status
+            git submodule status --recursive
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
