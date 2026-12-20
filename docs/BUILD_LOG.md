@@ -8440,5 +8440,12 @@ fixture is not in the selection. The 10 more neighbours are SMTP's 9, from
 a port the system gives them, and the other project's container on 18080 no
 longer matters.
 
-Whether the Debian leg is green is for its first CI run on this pin to say;
-PLAN.md's row says so too. Autobahn and the signatures were not run again.
+CI's first run on this pin is green on both legs: 2255 of 2255 on Windows,
+and on Debian 2252 passed and 2 skipped of the 2254 it counts there, the same
+shape as before the token tests arrived. Reading the red runs again for that
+corrects the previous entry: they did not fail two tests each. From
+2026-12-16 to 2026-12-20 a red run failed one, two or all three of the
+fixture's tests, two in most of them, and the last one before the fix failed
+all three. `NorDoesOneWhoseLoopFailed` had failed too. The fixture passed
+whole in the Linux Debug build with the fix, so the one cause covers all
+three. Autobahn and the signatures were not run again.
