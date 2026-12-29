@@ -17,6 +17,7 @@ This file (CLAUDE.md) holds the **working notes for this repo**, a
 concern-level map of the stack under test, and the conventions. The
 reader-facing reference — the specification matrix with Hermod's actual status
 per RFC — is [`README.md`](README.md); the work plan is [`PLAN.md`](PLAN.md);
+the short version for any coding agent is [`AGENTS.md`](AGENTS.md);
 the chronological build history is [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md).
 
 ## Build & Run
