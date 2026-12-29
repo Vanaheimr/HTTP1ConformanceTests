@@ -8449,3 +8449,57 @@ fixture's tests, two in most of them, and the last one before the fix failed
 all three. `NorDoesOneWhoseLoopFailed` had failed too. The fixture passed
 whole in the Linux Debug build with the fix, so the one cause covers all
 three. Autobahn and the signatures were not run again.
+
+## 2026-12-29 — Pin Hermod 499ab033 and Styx 912fe0bb: two submodules more
+
+Hermod moves by 113 commits and Styx by five. Two of those change the layout
+of this repository. Styx no longer carries MetrologicalCBOR.NET as a submodule
+of its own but references it beside itself, since 2026-12-20, and Hermod's
+TOTP core moved into TOTP.NET on 2026-12-28, which Hermod references the same
+way. Both are submodules here now, at `02d0f14b` and `e22aef5e`, and the
+Dockerfile of `tests/http-garden` clones four repositories instead of two.
+
+That layout is also why the nightly was red every night from 2026-12-21 to
+2026-12-28, in one job, `against-hermod-master`, which did not compile. The fix
+of 2026-12-20 brought in each master's own submodules and was right for one
+day. `git submodule foreach` moves every submodule of this repository to its
+master, so the two new ones come along. That is not yet proven in CI. Nobody
+looked at those eight nights, as nobody had looked at the four before.
+
+The CI run of `0f8b433`, the last commit of the previous entry, was red too, on
+Windows: `ASecondCloseSendsNoSecondCloseFrame` expected the close frame "first"
+and got "second". It is a race in the server and not in the test, and most
+likely the one Hermod's `c1c269a1` (2026-12-27) closes: the first close is the
+close, also while the `101` is being sent. The failure was not reproduced here
+before the fix.
+
+| | `8c63a529` | `499ab033` |
+|---|---:|---:|
+| `Tests.HTTP.` | 2254 | **2286** |
+| the regression selection | 1470, 54 names | **1472**, 54 names |
+| WebSockets | 315 | **320** |
+| the filter CI gates on | 2255 | **2287** |
+| the neighbours | 5385 | **5800** |
+| gate, cleartext | 346 | **346** |
+| gate, TLS | 352 | **352** |
+| `--wsl` | 560 | **560** |
+
+Of the 32 more in `Tests.HTTP.`, 25 are `HTTPExtAPI`'s: 14 for the rights of an
+API key and 11 for who gets a 401 and who a 403. Five are WebSocket tests, two
+for the close above and three for TOTP logins that are none. Two are in
+`HTTPServerSocketRegressionTests`, waiting for a request ends with the
+server's token, and those are in the selection. The neighbours' 415
+are mostly SMTP's and DNS's; they were not counted by fixture.
+
+The image of `tests/http-garden` was built at these pins and answers a `POST`
+in the Garden's format on port 80. Two comments said 443, which holds only with
+`GARDEN_TLS=1`, and are corrected. The differential against the other servers
+was not run.
+
+Playwright moves from 1.63.0 to 1.66.1 in `tools/browser`. Its browsers were not
+downloaded here, so the nightly runs that version first. Autobahn, the proxies,
+the caching suite and the signatures were not run again either.
+
+Three statements were corrected on the way: no script starts the Docker daemon,
+although the README and the plan said so, and Traefik, listed among the
+proxies, is not in `tests/proxy.sh`.

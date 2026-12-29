@@ -12,7 +12,7 @@
 #
 # This script puts Hermod in it. tests/http-garden/ holds the image: a
 # Dockerfile on the Garden's own pattern, and an app (HermodGarden) that runs
-# Hermod's HTTP/1.1 server on 0.0.0.0:443 and answers in the Garden's format.
+# Hermod's HTTP/1.1 server on 0.0.0.0:80 and answers in the Garden's format.
 # Everything here copies those into a checkout, registers the service, builds,
 # and drives the Garden's own repl.
 #
@@ -79,13 +79,18 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GARDEN_REPO="https://github.com/narfindustries/http-garden"
 GARDEN_PIN="b417e806c1b15e8ea0b9312f81a91fbdcbc7a83e"
 
-# The stack the image builds. Both, because Hermod.csproj references Styx and
+# The stack the image builds. All four, because Hermod.csproj references Styx
+# and TOTP.NET, Styx.csproj references MetrologicalCBOR.NET, and
 # "the behaviour of Hermod at <sha>" is not a statement unless what is under
 # it is fixed too.
 HERMOD_REPO="https://github.com/Vanaheimr/Hermod"
 HERMOD_PIN="$(git -C "$ROOT/libs/Hermod" rev-parse HEAD 2>/dev/null || echo c85de5a26c735e8431d6198c40454d0eac140ef8)"
 STYX_REPO="https://github.com/Vanaheimr/Styx"
 STYX_PIN="$(git -C "$ROOT/libs/Styx" rev-parse HEAD 2>/dev/null || echo 67cc74956f624f783f02c864d0fc1f41af4c624c)"
+CBOR_REPO="https://github.com/Vanaheimr/MetrologicalCBOR.NET"
+CBOR_PIN="$(git -C "$ROOT/libs/MetrologicalCBOR.NET" rev-parse HEAD 2>/dev/null || echo 02d0f14b660fdf0ed83e818f96521c7326f0d1ab)"
+TOTP_REPO="https://github.com/Vanaheimr/TOTP.NET"
+TOTP_PIN="$(git -C "$ROOT/libs/TOTP.NET" rev-parse HEAD 2>/dev/null || echo e22aef5ec28402046b7c0a4796fcc4a2f575147c)"
 
 if [ "${HTTP_GARDEN_WSL:-0}" = "1" ]; then
     GARDEN_DIR="${HTTP_GARDEN_DIR:-$HOME/.cache/http-garden}"
@@ -207,10 +212,10 @@ cp "$ROOT/tests/http-garden/Dockerfile" "$ROOT/tests/http-garden/start.sh" "$IMG
 cp -r "$ROOT/tests/http-garden/app" "$IMG/app"
 rm -rf "$IMG/app/bin" "$IMG/app/obj"
 
-python3 - "$GARDEN_DIR/docker-compose.yml" "$HERMOD_REPO" "$HERMOD_PIN" "$STYX_REPO" "$STYX_PIN" <<'PYEOF'
+python3 - "$GARDEN_DIR/docker-compose.yml" "$HERMOD_REPO" "$HERMOD_PIN" "$STYX_REPO" "$STYX_PIN" "$CBOR_REPO" "$CBOR_PIN" "$TOTP_REPO" "$TOTP_PIN" <<'PYEOF'
 import io, sys, re
 
-path, hermod_repo, hermod_pin, styx_repo, styx_pin = sys.argv[1:6]
+path, hermod_repo, hermod_pin, styx_repo, styx_pin, cbor_repo, cbor_pin, totp_repo, totp_pin = sys.argv[1:10]
 s = io.open(path).read()
 
 entry = (
@@ -222,11 +227,15 @@ entry = (
     "        APP_VERSION: %s\n"
     "        STYX_REPO: %s\n"
     "        STYX_VERSION: %s\n"
+    "        CBOR_REPO: %s\n"
+    "        CBOR_VERSION: %s\n"
+    "        TOTP_REPO: %s\n"
+    "        TOTP_VERSION: %s\n"
     "        START_SCRIPT: start.sh\n"
     "      context: ./images/hermod\n"
     "    x-props:\n"
     "      role: origin\n"
-) % (hermod_repo, hermod_pin, styx_repo, styx_pin)
+) % (hermod_repo, hermod_pin, styx_repo, styx_pin, cbor_repo, cbor_pin, totp_repo, totp_pin)
 
 # Replace an existing block rather than appending a second one - the pins
 # move whenever the submodule does.

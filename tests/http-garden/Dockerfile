@@ -39,19 +39,25 @@ ENV DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 
 # --- The stack under test --------------------------------------------------
 #
-# Two repositories, because Hermod.csproj references ..\..\Styx\Styx\Styx.csproj
-# and expects the two checkouts to be siblings. Styx is pinned separately for
-# the same reason Hermod is: "the bug is in Hermod at <sha>" is only a
-# statement if everything under it is fixed too. Since 2026-12-16 Styx has a
-# submodule of its own, libs/MetrologicalCBOR.NET, which Styx.csproj builds:
-# it comes in at the commit that Styx pins, as everything else here does.
+# Four repositories, siblings of each other: Hermod.csproj references Styx and
+# TOTP.NET as ..\..\Styx and ..\..\TOTP.NET, and Styx.csproj references
+# MetrologicalCBOR.NET the same way. Each is pinned for the same reason Hermod
+# is: "the bug is in Hermod at <sha>" is only a statement if everything under it
+# is fixed too.
 
 ARG STYX_REPO=https://github.com/Vanaheimr/Styx
 ARG STYX_VERSION
+ARG CBOR_REPO=https://github.com/Vanaheimr/MetrologicalCBOR.NET
+ARG CBOR_VERSION
+ARG TOTP_REPO=https://github.com/Vanaheimr/TOTP.NET
+ARG TOTP_VERSION
 RUN mkdir -p /app/src \
  && git clone --quiet "$STYX_REPO" /app/src/Styx \
  && git -C /app/src/Styx checkout --quiet "$STYX_VERSION" \
- && git -C /app/src/Styx submodule update --quiet --init --recursive
+ && git clone --quiet "$CBOR_REPO" /app/src/MetrologicalCBOR.NET \
+ && git -C /app/src/MetrologicalCBOR.NET checkout --quiet "$CBOR_VERSION" \
+ && git clone --quiet "$TOTP_REPO" /app/src/TOTP.NET \
+ && git -C /app/src/TOTP.NET checkout --quiet "$TOTP_VERSION"
 
 ARG APP_REPO=https://github.com/Vanaheimr/Hermod
 ARG APP_BRANCH=master

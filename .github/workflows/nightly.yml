@@ -1,7 +1,7 @@
 name: Nightly
 
 # ci.yml gates every push with everything this repository carries itself: the
-# in-process HTTP/1.x tests and the 7 raw-wire harnesses. This workflow adds the
+# in-process HTTP/1.x tests and the raw-wire harnesses. This workflow adds the
 # one external conformance suite it does not carry — the Autobahn TestSuite
 # (RFC 6455 + permessage-deflate, 517 cases against the demo host's WebSocket
 # echo server on :8081).
@@ -587,10 +587,12 @@ jobs:
         run: |
           git config --global --add safe.directory '*'
           # The checkout above fetched the submodules that the PINNED revisions
-          # name. A master may name others: Styx's has had its own submodule,
-          # libs/MetrologicalCBOR.NET, since 2026-12-16, and without it Styx
-          # does not compile. Each master's own submodules come in as that
-          # master pins them.
+          # name. A master may name others, as Styx's did for MetrologicalCBOR.NET
+          # until 2026-12-20: those come in as that master pins them. A repository
+          # a master expects BESIDE it has to be a submodule here, and foreach
+          # moves it along. Until 2026-12-29 MetrologicalCBOR.NET was not, nor
+          # TOTP.NET, which Hermod needs since 2026-12-28, and this job did not
+          # compile from 2026-12-21 on.
           git submodule foreach 'git fetch origin master && git checkout FETCH_HEAD && git submodule update --init --recursive'
           {
             echo '### Submodule revisions under test'
