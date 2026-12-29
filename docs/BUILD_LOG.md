@@ -8547,3 +8547,50 @@ no longer updates itself; `ci.yml` says how to ask for the next commit.
 `SECURITY.md` sends reports to Hermod's private form or to the mail address
 Hermod names, because this repository has no private reporting switched on and
 the stack is not here anyway.
+
+## 2026-12-29 — Pin Hermod `8edbf63a`: what a message costs
+
+Two changes from here are in it, both found by asking what a small request
+allocates, and neither changes what is accepted or answered.
+
+[Hermod#556](https://github.com/Vanaheimr/Hermod/pull/556): a
+`ConcurrentDictionary` made without a concurrency level has a lock for every
+processor. A request and its response made nine of them, so the same `GET` cost
+more on a larger machine. The status code of every response was looked up by
+reflection, and is in a table now.
+[Hermod#561](https://github.com/Vanaheimr/Hermod/pull/561): the server split
+every header section three times and filled two dictionaries with it, and does
+each once now.
+
+| Release, server side only | before | after |
+|---|---:|---:|
+| `GET /ping`, 4 processors | 19.6 KB | 12.6 KB |
+| `GET /ping`, 16 processors | 23.5 KB | 12.6 KB |
+| `GET /ping`, 64 processors | 42.1 KB | 12.6 KB |
+| parsing a header section of 376 bytes, 16 processors | 22,285 bytes | 9,080 bytes |
+
+The processor counts are `DOTNET_PROCESSOR_COUNT` on one machine. The parser was
+compared before and after #561 over 60 000 generated header sections, 40 026 of
+them refused, and gave the same fields and the same refusals for all. The
+comparison was a script and is in neither repository.
+
+`h1bench` did not see any of this and would not have: its parsing row calls
+another overload of `TryParse` than the server does. Its rows were not measured
+again.
+
+Measured at the pin: CI's filter 2301, `Tests.HTTP.` 2300, the regression
+selection 1475, WebSockets 320, the neighbours 5942, all green. The gate gives
+346 over cleartext, 352 over TLS and 560 with `--wsl`. Hermod's whole suite,
+10 751 tests in Release, failed two on a fully loaded machine: an SSH and a DNS
+test that measure keepalive intervals, both green on their own. A run before it
+failed two others, one of them HTTP's
+`Request_Target_Forms_Must_Be_Handled_Before_Application_Routing`, at its three
+seconds for a request; it has passed in every run since. Hermod's CI is green
+for #561 on Windows and Debian.
+
+Not run again: Autobahn, the proxies, the browsers, the caching suite, the
+signatures and the image of `tests/http-garden`. The nightly runs all but the
+last.
+
+`AGENTS.md` is new, the short version of `CLAUDE.md` for any coding agent. It
+holds no figures, so that a pin does not make it stale.
