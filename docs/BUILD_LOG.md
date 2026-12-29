@@ -8535,3 +8535,15 @@ A green run can still ask for something. The proxies' log had said since
 2026-12-19 that HAProxy no longer lets `chunk-bws` through, a chunk size with a
 space after it, and that its row should go. It is deleted. HAProxy 3.4.10, of
 2026-12-17, restricts the syntax of chunk extensions, which fits the date.
+
+## 2026-12-29 — Actions pinned to commits, a read-only token, SECURITY.md
+
+The four actions both workflows use are pinned to commits, the same ones Hermod
+pins where it uses them, with the tag beside each. They are what the tags
+resolved to today, so nothing that runs has changed. `ci.yml`'s token is
+read-only, as the nightly's is since `report` came. A pinned action
+no longer updates itself; `ci.yml` says how to ask for the next commit.
+
+`SECURITY.md` sends reports to Hermod's private form or to the mail address
+Hermod names, because this repository has no private reporting switched on and
+the stack is not here anyway.

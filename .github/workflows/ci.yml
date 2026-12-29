@@ -22,6 +22,13 @@ concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Nothing here writes to the repository. The actions are pinned to commits, in
+# nightly.yml too, because a tag can be moved to another commit and a commit
+# cannot. To update one, ask for the commit of its tag and change both:
+#   gh api repos/actions/checkout/commits/v7 --jq .sha
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     # The same two legs as the HTTP/2 and HTTP/3 sibling repositories:
@@ -65,11 +72,11 @@ jobs:
 
       # The HTTP/1.x stack lives in the Hermod submodule, Styx below that —
       # without a recursive checkout nothing here compiles at all.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: recursive
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '11.0.x'
 
@@ -139,7 +146,7 @@ jobs:
       # is the finding there.
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: test-results-${{ matrix.leg }}
           path: artifacts/*.trx

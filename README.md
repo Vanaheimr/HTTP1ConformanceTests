@@ -440,4 +440,6 @@ HTTP1ConformanceTests/               solution HTTP1.slnx (at the repo root)
 # License
 
 Apache License 2.0 — © 2010-2026 GraphDefined GmbH. The full text is in
-[`LICENSE`](LICENSE). The Hermod and Styx submodules are likewise Apache-2.0.
+[`LICENSE`](LICENSE). The four submodules under `libs/` are likewise Apache-2.0.
+
+Report security vulnerabilities as [`SECURITY.md`](SECURITY.md) says, not in an issue.
