@@ -8594,3 +8594,38 @@ last.
 
 `AGENTS.md` is new, the short version of `CLAUDE.md` for any coding agent. It
 holds no figures, so that a pin does not make it stale.
+
+## 2026-12-29 — Pin Hermod `2ef9df12`: a body is allocated once
+
+[Hermod#570](https://github.com/Vanaheimr/Hermod/pull/570), the third and last
+of the changes that came from asking what a message allocates. `HTTPBody`
+collected a body in a `MemoryStream`, which made arrays for three times the
+body, and for five times just above a power of two. The octets go into segments
+borrowed from the array pool now, and the only array made is the one the body
+ends up in.
+
+| `POST`, read as `HTTPBody`, Release, server side only | before | after |
+|---|---:|---:|
+| 5 octets | 34.7 KB | 18.3 KB |
+| 1 MiB | 3.01 × | 1.02 × |
+| 8 MiB, the default limit | 3.00 ×, 28 ms | 1.00 ×, 12 ms |
+| 64 MiB | 3.00 ×, 142 ms | 1.00 ×, 105 ms |
+
+`Content-Length` is still never taken for the size of anything, which has a test
+now. The times are from a busy machine.
+
+The pin also brings [Hermod#565](https://github.com/Vanaheimr/Hermod/pull/565),
+which is not from here: the HTTP client hands an event stream over while it
+arrives, chunked as well. It read a chunked one to its end first, so one without
+an end never returned.
+
+Measured at the pin: CI's filter 2357, `Tests.HTTP.` 2356, the regression
+selection 1475 as before, WebSockets 320, the neighbours 6012. One of the
+neighbours, an SMTP test for DANE at a smart host, failed once with a connection
+broken off and passed on its own; the machine was fully loaded. The gate gives
+346 over cleartext, 352 over TLS and 560 with `--wsl`. Hermod's CI is green for
+#570 on Windows, Debian and macOS.
+
+Not run again: Autobahn, the proxies, the browsers, the caching suite, the
+signatures and the image of `tests/http-garden`. The nightly runs all but the
+last.
