@@ -46,6 +46,10 @@ concurrency:
   group: nightly-${{ github.ref }}
   cancel-in-progress: false
 
+# The suites only read. The one job that writes, `report`, says so itself.
+permissions:
+  contents: read
+
 jobs:
   autobahn:
     # Plain ubuntu-latest, deliberately NOT the debian:13 container ci.yml uses.
@@ -636,3 +640,40 @@ jobs:
         with:
           name: nightly-against-hermod-master
           path: artifacts/*.trx
+
+  report:
+    # A red nightly told nobody, twice in one month: four nights in December
+    # 2026 went unseen, and then eight more. This job opens an issue, adds to it
+    # on every further red night, and closes it when a run is green again.
+    #
+    # `!cancelled()` and not `always()`: a run somebody stopped by hand is no
+    # finding. A job added above belongs in `needs`; if it is forgotten, the
+    # script finds it still running and fails.
+    needs:
+      - autobahn
+      - autobahn-client
+      - interop-peers
+      - smuggle-differential
+      - smuggler-thirdparty
+      - signatures-peer
+      - cache-tests
+      - proxies
+      - browsers
+      - fuzz
+      - tls
+      - against-hermod-master
+    if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions:  read
+      issues:   write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/nightly-issue.sh

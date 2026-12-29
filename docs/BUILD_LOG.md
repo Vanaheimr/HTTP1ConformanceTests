@@ -8503,3 +8503,22 @@ the caching suite and the signatures were not run again either.
 Three statements were corrected on the way: no script starts the Docker daemon,
 although the README and the plan said so, and Traefik, listed among the
 proxies, is not in `tests/proxy.sh`.
+
+## 2026-12-29 — A red nightly opens an issue
+
+Twelve red nights in December told nobody. The nightly has a last job now,
+`report`, which runs `.github/scripts/nightly-issue.sh`: a red run opens the
+issue "The nightly is red" with the jobs and the steps that failed, a further
+red night adds a comment, and a green run closes it. A run stopped by hand and
+a run on another branch say nothing. The workflow's token is read-only but for
+this job, which may write issues.
+
+The script reads the run's jobs and not the workflow's `needs`, and fails if
+one is still running, so a job added without being listed there is noticed. It
+was tried against real runs, writing nothing: the red nightly of this morning
+gives the issue with `against-hermod-master`, *Build*, and a green one gives
+nothing. The first version looked the open issue up with
+`gh issue list --author app/github-actions` and passed against a stand-in for
+`gh`. Asked about a repository that has such issues, that finds none, so every
+red night would have opened another one. The lookup goes through the REST
+interface instead, and was tried on an issue the bot really opened.
