@@ -1289,8 +1289,7 @@ namespace org.GraphDefined.Vanaheimr.Hermod.HTTP1.Demo
 
             API.MapEventSource<String>(
                 eventSource,
-                HTTPPath.Root + "events",
-                RequireAuthentication: false
+                HTTPPath.Root + "events"
             );
 
             // A ticker, so a connected client sees something without another
