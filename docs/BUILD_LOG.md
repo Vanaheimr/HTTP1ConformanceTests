@@ -8522,3 +8522,16 @@ nothing. The first version looked the open issue up with
 `gh`. Asked about a repository that has such issues, that finds none, so every
 red night would have opened another one. The lookup goes through the REST
 interface instead, and was tried on an issue the bot really opened.
+
+The nightly was then started by hand at `4de8f0b5`, and all 13 jobs are green.
+`against-hermod-master` compiles again, with the two new submodules, and passes
+2288 tests at Hermod's `69df81a`. `report` ran and found nothing to say, so it
+has not opened an issue in earnest yet. Playwright 1.66.1 gives 27/27,
+Autobahn 481 and 445, the signatures 82/82, the caching suite its 480 as
+recorded and the proxies 32/32. CI on the pin passes 2287 on Windows, and on
+Debian 2284 with two skipped.
+
+A green run can still ask for something. The proxies' log had said since
+2026-12-19 that HAProxy no longer lets `chunk-bws` through, a chunk size with a
+space after it, and that its row should go. It is deleted. HAProxy 3.4.10, of
+2026-12-17, restricts the syntax of chunk extensions, which fits the date.

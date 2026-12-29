@@ -205,7 +205,8 @@ the first run after the 2.11.8 image was published.
 
 Three readings worth keeping:
 
-- **`chunk-bws` goes through all five.** A chunk-size followed by a bare space
+- **`chunk-bws` went through all five, and goes through four since 2026-12-19,
+  when HAProxy began to refuse it (3.4.10, going by the dates).** A chunk-size followed by a bare space
   — `5 \r\n`, where the grammar is `1*HEXDIG` and an extension must start with
   `;`. Hermod alone answers 400; every one of the five forwards it in a shape
   that gets the hidden request executed. A6 had already found Go accepting it;

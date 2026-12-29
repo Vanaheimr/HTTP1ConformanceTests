@@ -22,6 +22,9 @@
 # haproxy's cl-dup-diff (chain=NONE) deleted the same day: HAProxy 3.4.8 answers two
 # disagreeing Content-Length fields with a refusal, as the direct run does, where
 # 3.4.7 answered nothing at all.
+# haproxy's chunk-bws (chain=TWO) deleted on 2026-12-29: HAProxy refuses it too since
+# the nightly of 2026-12-19. 3.4.10 (2026-12-17) restricts "a bit more the syntax of
+# chunk extensions"; that it is this change is read from the dates, not measured.
 #
 # Measured against these images. They matter: when a row disappears, this file
 # alone cannot say whether we got stricter or the proxy did, and the version is
@@ -88,7 +91,6 @@ framing	envoy	chunk-ext-quoted-crlf	direct=REJECT chain=TWO
 framing	envoy	chunk-trailer-cl	direct=REJECT chain=TWO
 framing	envoy	http10-te	direct=REJECT chain=ONE
 framing	envoy	lf-only-headers	direct=REJECT chain=TWO
-framing	haproxy	chunk-bws	direct=REJECT chain=TWO
 framing	haproxy	chunk-trailer-cl	direct=REJECT chain=TWO
 framing	haproxy	cl-dup-same	direct=REJECT chain=TWO
 framing	haproxy	cl-list-same	direct=REJECT chain=TWO
