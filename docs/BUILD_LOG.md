@@ -8676,3 +8676,41 @@ hold the last place. A fix is ready for Hermod.
 Not run again: Autobahn, the proxies, the browsers, the caching suite, the
 signatures and the image of `tests/http-garden`. The nightly runs all but the
 last.
+
+## 2026-12-30 — Pin Hermod `c25f0481`: the test that counted 199 of 200
+
+[Hermod#580](https://github.com/Vanaheimr/Hermod/pull/580) is the fix the entry
+above speaks of. The server counts a handler until its task has ended, a little
+after its response, and the test sent a request that is answered before each one
+that gets stuck. With 199 stuck, the last answered one could hold the 200th
+place. The answered requests come first now, and an early refusal is followed by
+another try. With a server that ends its handlers 50 ms late the test failed
+always, and passes; with no bound, a bound of 150, or places never given back it
+still fails. No server code changed. Hermod's CI is green for it on all three
+systems, macOS among them.
+
+A second fix of the same test reached Hermod's `master` minutes later, and the
+merge kept the one of #580: `c7b8bdb5` has the same tree as this pin.
+
+The pin brings three more changes to the library. The WebSocket server takes
+HTTP/3 again when it is switched off and on at once, `Http3Client` resumes a
+session and can send its first request early
+([Hermod#573](https://github.com/Vanaheimr/Hermod/pull/573)), and a TLS client
+can note what the server answered to its ClientHello, which is off unless asked
+for.
+
+Measured at the pin: CI's filter 2375, `Tests.HTTP.` 2374, the regression
+selection 1481, WebSockets 324, the neighbours 6038. The gate gives 346 over
+cleartext, 352 over TLS and 560 with `--wsl`.
+
+No run of CI's filter was green as a whole here. The first ran beside the
+neighbours and failed five tests, all of them waiting for an answer between
+13:21:22 and 13:22:07, when tests that passed stood still for up to 64 seconds
+too. The second ran without them and failed another one, a redirect that took
+2.56 s of the 2 it is allowed. All six passed three times out of three on their
+own. The machine was shared with other work all the while; the neighbours, 6038
+of 6038, ran beside the first.
+
+Not run again: Autobahn, the proxies, the browsers, the caching suite, the
+signatures and the image of `tests/http-garden`. The nightly runs all but the
+last.
