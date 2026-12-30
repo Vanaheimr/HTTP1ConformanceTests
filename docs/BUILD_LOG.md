@@ -8629,3 +8629,50 @@ broken off and passed on its own; the machine was fully loaded. The gate gives
 Not run again: Autobahn, the proxies, the browsers, the caching suite, the
 signatures and the image of `tests/http-garden`. The nightly runs all but the
 last.
+
+## 2026-12-30 — Pin Hermod `18e3a724`: a chunk size is not a buffer size
+
+[Hermod#575](https://github.com/Vanaheimr/Hermod/pull/575), found while the
+body's buffer was changed the day before: the one other place that collects a
+body took its memory by what the peer announced. `ReadAllChunks`, with which the
+client reads a chunked response unless told otherwise, made a `MemoryStream` of
+the size in the chunk-size line, so an answer of about 130 octets had a client
+allocate up to 2 GB. The server is affected only where a handler calls
+`ReadAllChunks` itself.
+
+One `GET` with default settings, against a local server that announces a chunk
+and sends five octets of it:
+
+| announced | before | after |
+|---|---:|---:|
+| 64 MiB | 64.3 MiB | 0.3 MiB |
+| 512 MiB | 512.3 MiB | 0.3 MiB |
+| 2 GiB | 2 048.3 MiB | 0.3 MiB |
+
+None of the drivers here could have found it. They judge an answer by what is
+on the wire, and on the wire nothing was wrong.
+
+Measured at the pin: CI's filter 2371, `Tests.HTTP.` 2370, the regression
+selection 1481, WebSockets 320, the neighbours 6017. Two of the neighbours, DNS
+Push and DNS Stateful Operations, failed once on a fully loaded machine and
+passed three times out of three on their own. The gate gives 346 over cleartext,
+352 over TLS and 560 with `--wsl`.
+
+The TLS run reported one finding of the fuzzer first, a request line of
+`OPTIONS` and 107 commas past its two seconds. It was the machine: the parser
+takes 37 µs of CPU for it, less than for an ordinary request, and grows linearly
+up to a million commas, while an ordinary request stood still for 454 ms in the
+same measurement. That run got through 4 108 requests in its five seconds, a
+later one with the same seed through 107 071, without a finding. The fuzzer
+judges by the clock on the wall, so on a loaded machine a finding of kind
+`deadline` is to be replayed before it is believed.
+
+Hermod's CI is green for #575 on Windows and Debian and red on macOS, where one
+HTTP/2 test, `HandlersThatOutliveTheirStreams_AreBounded`, counted 199 handlers
+of 200. It had failed here with the same number the night before. The test was at
+fault and not the server: the handler of a request just answered could still
+hold the last place. A fix is ready for Hermod.
+
+Not run again: Autobahn, the proxies, the browsers, the caching suite, the
+signatures and the image of `tests/http-garden`. The nightly runs all but the
+last.
