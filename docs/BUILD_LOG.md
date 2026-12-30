@@ -8714,3 +8714,38 @@ of 6038, ran beside the first.
 Not run again: Autobahn, the proxies, the browsers, the caching suite, the
 signatures and the image of `tests/http-garden`. The nightly runs all but the
 last.
+
+## 2026-12-30 — Pin Hermod `c2814702`: a limit on what the client holds
+
+[Hermod#581](https://github.com/Vanaheimr/Hermod/pull/581). The client read a
+response body into memory whole and nothing bounded it, chunked, with a
+`Content-Length` or to the end of the connection. `MaxResponseBodySize` does
+now, 64 MiB by default, on `AHTTPClient` and on `HTTPClientPool`, as the option
+of the same name has done for HTTP/2 since October. The caller gets a
+`ClientError`, the connection is closed, and the request is not sent again.
+`DownloadAsync` and event streams are not bound by it.
+
+Found while Hermod#575 was written, and first taken for a matter of chunked
+responses alone. Reading the code for the fix showed the other two, and a
+measurement with a 200 MiB answer confirmed all three. As with #575, no driver
+here could have found it: none looks at what the client keeps.
+
+**A caller that takes more than 64 MiB with a plain `GET` now gets an error**,
+and has to raise the limit or use `DownloadAsync`. A body of 60 MiB with a
+`Content-Length` costs 61 MiB of arrays instead of 189.
+
+Measured at the pin: CI's filter 2391, `Tests.HTTP.` 2390, the regression
+selection 1497 with its fifty-fifth name, WebSockets 324, the neighbours 6038.
+The gate gives 346 over cleartext, 352 over TLS and 560 with `--wsl`. The
+caching suite, which drives the changed client, gives all 480 as recorded.
+
+No run of CI's filter was green as a whole on this machine, which ran the test
+suites of several other projects at the same time. The first failed 24 and the
+second 7, no test in both, and the neighbours failed 9, on time limits as far as
+their messages were read. Each of them passed three times out of three on its
+own. The same code had passed as a whole before the merge, in Release, 11,001
+tests with one skipped, and Hermod's CI is green for it on Windows, Debian and
+macOS.
+
+Not run again: Autobahn, the proxies, the browsers, the signatures and the image
+of `tests/http-garden`. The nightly runs all but the last.
