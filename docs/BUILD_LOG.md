@@ -8749,3 +8749,29 @@ macOS.
 
 Not run again: Autobahn, the proxies, the browsers, the signatures and the image
 of `tests/http-garden`. The nightly runs all but the last.
+
+## 2026-12-30 — Pin Hermod `68592233`: a chunked body has a deadline
+
+[Hermod#582](https://github.com/Vanaheimr/Hermod/pull/582). The client read a
+chunked response body with its caller's token and not with the one that
+`RequestTimeout` cancels, so a server that stopped in the middle of a chunk held
+it for as long as the connection stood: with a timeout of 2 seconds it was still
+waiting after 20. With a `Content-Length` it had always given up.
+
+It came to light through a counter-check of Hermod#581: with the new limit taken
+out, a test that should have failed hung instead, although it had a
+`RequestTimeout`.
+
+**A chunked response that takes longer than the timeout as a whole, 120 seconds
+by default, is an error now.** An event stream only has to begin within it.
+
+The pin also brings a change to the mDNS browser, which runs one maintenance at
+a time.
+
+Measured at the pin, everything green at the first go: CI's filter 2394,
+`Tests.HTTP.` 2393, the regression selection 1500, WebSockets 324, the
+neighbours 6041. The gate gives 346 over cleartext, 352 over TLS and 560 with
+`--wsl`, and the caching suite all 480 as recorded.
+
+Not run again: Autobahn, the proxies, the browsers, the signatures and the image
+of `tests/http-garden`. The nightly runs all but the last.
