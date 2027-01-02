@@ -8775,3 +8775,55 @@ neighbours 6041. The gate gives 346 over cleartext, 352 over TLS and 560 with
 
 Not run again: Autobahn, the proxies, the browsers, the signatures and the image
 of `tests/http-garden`. The nightly runs all but the last.
+
+## 2027-01-02 — Pin Hermod `eec82aa9`, Styx `bfea80b5`: NUnit 5.1.0, and the year 2027
+
+All four libraries moved: TOTP.NET to `a75e6da7` and MetrologicalCBOR.NET to
+`e808e129` as well. They ask for NUnit 5.1.0 and NUnit.Analyzers 4.17.0 now, and
+their copyright runs to 2027, as it does in the 24 files of this repository that
+name it. This repository references no NUnit of its own.
+
+**The pins had to wait a day for each other.** Styx had NUnit 5.1.0 first, and
+`HermodTests` references `StyxTests`: with Hermod still on 5.0.0 nothing that
+contains `HermodTests` was restored, `NU1605`, a package downgrade. Hermod's own
+CI was red for the same reason.
+
+What the pin brings to HTTP/1.x, among 86 commits most of which are SMTP's, DNS's
+and SSH's:
+
+- **The client has a cookie jar**, `AHTTPClient.CookieJar`, off by default
+  ([Hermod#584](https://github.com/Vanaheimr/Hermod/pull/584),
+  [#586](https://github.com/Vanaheimr/Hermod/pull/586)). The README's two rows on
+  cookies said that Hermod keeps no store, and say now what it keeps.
+- **A server has its port for itself on Windows too.** Until now somebody else
+  could bind `127.0.0.1` beside a server on `0.0.0.0` and take its local clients.
+- **More than 200 clients can wait on Windows** to be accepted, as many as may
+  connect.
+- An application can let paths through that hold a percent triplet once they are
+  decoded, `AHTTPServer.MayContainPercentTriplets`. The default refuses them as
+  before.
+- A WebSocket client says in a close frame `1002` why it ends a connection over
+  its subprotocol.
+
+Measured at the pin: CI's filter 2481, `Tests.HTTP.` 2480, the regression
+selection 1579 under fifty-seven names, WebSockets 332, the neighbours 7448. The
+gate gives 346 over cleartext, 352 over TLS and 560 with `--wsl`, and the caching
+suite all 480 as recorded.
+
+**Not at the first go.** The machine was at 100 % whenever it was looked at, and:
+
+- Two SMTP tests that allow one second took longer, and passed alone.
+- Node did not answer two of the 38 smuggling probes in time. Repeated, 38/38.
+- **The TLS leg was red three times, each time at other checks, and green the
+  fourth.** The client got no answer, and the server logged that the header had
+  not come within the 3 seconds of `--fast-timeouts`. The time goes into the
+  client's handshake: on this machine .NET's `SslStream` took 4 to 23 seconds now
+  and then, mostly for the first one of a process, and by then the server had
+  hung up. It is not the pin. A demo built at the old one, `68592233`, and
+  measured in turn with the new showed the same, 12.7 seconds at worst against
+  14.6. OpenSSL's client, through Python, got its answer from both every time,
+  99 of 100 handshakes within 0.13 seconds. Where in Windows the time goes was
+  not found; forbidding certificate downloads did not end it.
+
+Not run again: Autobahn, the proxies, the browsers, the signatures and the image
+of `tests/http-garden`. The nightly runs all but the last.
